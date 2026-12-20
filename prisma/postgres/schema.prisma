@@ -1,0 +1,48 @@
+// PostgreSQL varianti (ishlab chiqarish uchun).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ExamSession {
+  id          String       @id @default(cuid())
+  examinerId  String
+  stage       String       @default("IDLE")
+  cueCard     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  turns       ExamTurn[]
+  result      ExamResult?
+}
+
+model ExamTurn {
+  id               String      @id @default(cuid())
+  sessionId        String
+  session          ExamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  stage            String
+  question         String
+  answer           String
+  languageDetected String?
+  uzbekMixing      Boolean     @default(false)
+  feedbackJson     String?  @db.Text
+  createdAt        DateTime    @default(now())
+
+  @@index([sessionId])
+}
+
+model ExamResult {
+  id         String      @id @default(cuid())
+  sessionId  String      @unique
+  session    ExamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  overall    Float
+  fluency    Float
+  lexical    Float
+  grammar    Float
+  pronunciation Float
+  reportJson String @db.Text
+  createdAt  DateTime    @default(now())
+}
