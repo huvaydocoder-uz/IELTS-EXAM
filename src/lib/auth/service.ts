@@ -42,6 +42,20 @@ function adminEmails(): string[] {
     .filter(Boolean);
 }
 
+/**
+ * ADMIN_EMAILS ro'yxatidagi foydalanuvchiga ADMIN rolini kafolatlaydi.
+ * Har kirishda tekshiriladi — akkaunt oldin ochilgan bo'lsa ham admin bo'lib qoladi.
+ */
+async function ensureEnvAdmin<T extends { id: string; email: string; rights: string }>(user: T): Promise<T> {
+  if (!adminEmails().includes(user.email.toLowerCase())) return user;
+  const rights = parseRights(user.rights);
+  if (rights.includes("ADMIN")) return user;
+  return (await db().user.update({
+    where: { id: user.id },
+    data: { rights: serializeRights([...rights, "ADMIN"]) },
+  })) as unknown as T;
+}
+
 // ── Ro'yxatdan o'tish / kirish ──
 
 export async function registerUser(input: { email: string; password: string; name?: string | null }) {
@@ -74,7 +88,7 @@ export async function loginUser(input: { email: string; password: string }) {
     throw invalid;
   }
   if (!(await verify(user.password, input.password))) throw invalid;
-  return user;
+  return ensureEnvAdmin(user);
 }
 
 // ── Tokenlar va cookie'lar ──
@@ -108,7 +122,7 @@ export async function userFromRefreshToken(token: string | undefined): Promise<D
   if (!user || user.tokenVersion !== payload.ver) {
     throw new AuthError("Sessiya bekor qilingan. Qaytadan kiring.", 401, "REFRESH_INVALID");
   }
-  return user;
+  return ensureEnvAdmin(user);
 }
 
 /** Barcha qurilmalardagi sessiyalarni bekor qilish (chiqish, rol o'zgarishi, o'chirish) */

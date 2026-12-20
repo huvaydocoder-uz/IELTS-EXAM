@@ -64,7 +64,7 @@ Ishlab chiqarish uchun: `npm run build` va `npm start`.
 | `DATABASE_URL` | `file:./dev.db` (SQLite) yoki PostgreSQL URL |
 | `RATE_LIMIT_PER_MINUTE`, `MAX_AUDIO_MB` | Cheklovlar |
 | `JWT_SECRET` | **Majburiy (production).** Kamida 32 belgili tasodifiy matn |
-| `ADMIN_EMAILS` | Avtomatik ADMIN bo'ladigan emaillar (vergul bilan) |
+| `ADMIN_EMAILS` | Doim ADMIN bo'ladigan emaillar (vergul bilan). Ro'yxatdan o'tishda va har kirishda tekshiriladi |
 | `FREE_EXAMS_PER_DAY` | Oddiy foydalanuvchi uchun kunlik limit (0 = cheksiz) |
 | `COOKIE_SECURE` | `true`/`false`. Bo'sh qoldirilsa HTTPS bo'yicha aniqlanadi |
 
