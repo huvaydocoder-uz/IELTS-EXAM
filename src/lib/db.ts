@@ -5,6 +5,8 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export function getDb(): PrismaClient | null {
   if (!process.env.DATABASE_URL) return null;
+  // Vercel Postgres (Neon) ikkala o'zgaruvchini beradi; boshqa joyda pooled ulanish yetarli
+  process.env.DATABASE_URL_UNPOOLED ??= process.env.DATABASE_URL;
   try {
     globalForPrisma.prisma ??= new PrismaClient({ log: ["error"] });
     return globalForPrisma.prisma;

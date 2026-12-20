@@ -1,10 +1,11 @@
-// PostgreSQL varianti (ishlab chiqarish uchun).
+// Faqat kompyuterda bazasiz sinash uchun SQLite varianti. Asosiy sxema — prisma/schema.prisma (PostgreSQL).
+// Ishlatish: DATABASE_URL="file:./dev.db" va npm run db:sqlite:push
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -49,7 +50,7 @@ model ExamTurn {
   answer           String
   languageDetected String?
   uzbekMixing      Boolean     @default(false)
-  feedbackJson     String?  @db.Text
+  feedbackJson     String?
   createdAt        DateTime    @default(now())
 
   @@index([sessionId])
@@ -64,7 +65,7 @@ model ExamResult {
   lexical    Float
   grammar    Float
   pronunciation Float
-  reportJson String @db.Text
+  reportJson String
   createdAt  DateTime    @default(now())
 }
 

@@ -1,12 +1,15 @@
-// Mahalliy ishga tushirish uchun SQLite varianti (standart).
-// PostgreSQL uchun: prisma/postgres/schema.prisma (npm run db:pg:push)
+// Asosiy sxema: PostgreSQL (Vercel Postgres / Neon yoki istalgan PostgreSQL).
+// Vercel Postgres (Neon) ulanganda ikkala o'zgaruvchi avtomatik qo'shiladi:
+// DATABASE_URL — pooled ulanish (ilova so'rovlari), DATABASE_URL_UNPOOLED — to'g'ridan-to'g'ri ulanish (migratsiyalar).
+// Kompyuterda bazasiz sinash uchun SQLite varianti: prisma/sqlite/schema.prisma (npm run db:sqlite:push).
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 // Foydalanuvchi. rights — vergul bilan ajratilgan rollar: USER, PREMIUM, MANAGER, ADMIN
@@ -50,7 +53,7 @@ model ExamTurn {
   answer           String
   languageDetected String?
   uzbekMixing      Boolean     @default(false)
-  feedbackJson     String?
+  feedbackJson     String?  @db.Text
   createdAt        DateTime    @default(now())
 
   @@index([sessionId])
@@ -65,7 +68,7 @@ model ExamResult {
   lexical    Float
   grammar    Float
   pronunciation Float
-  reportJson String
+  reportJson String @db.Text
   createdAt  DateTime    @default(now())
 }
 

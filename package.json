@@ -1,18 +1,19 @@
 {
-  "name": "ielts-speaking-examiner",
+  "name": "ielts-exam",
   "version": "1.0.0",
   "private": true,
-  "description": "IELTS Speaking darajasini tekshiruvchi veb-ilova (Gemini STT → imtihon oluvchi → TTS)",
+  "description": "IELTS Speaking, Writing va Reading darajasini tekshiruvchi veb-ilova",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && node scripts/migrate.mjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:pg:generate": "prisma generate --schema prisma/postgres/schema.prisma",
-    "db:pg:push": "prisma db push --schema prisma/postgres/schema.prisma",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:migrate:dev": "prisma migrate dev",
     "db:studio": "prisma studio",
+    "db:sqlite:generate": "prisma generate --schema prisma/sqlite/schema.prisma",
+    "db:sqlite:push": "prisma db push --schema prisma/sqlite/schema.prisma",
     "postinstall": "prisma generate"
   },
   "dependencies": {

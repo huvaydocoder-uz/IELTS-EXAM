@@ -47,7 +47,7 @@ Talab: **Node.js 20.9+**.
 ```powershell
 npm install
 copy .env.example .env      # keyin GEMINI_API_KEY ni yozing
-npm run db:push             # SQLite bazasini yaratadi (prisma/dev.db)
+npm run db:migrate          # PostgreSQL jadvallarini yaratadi (DATABASE_URL kerak)
 npm run dev                 # http://localhost:3000
 ```
 
@@ -61,7 +61,8 @@ Ishlab chiqarish uchun: `npm run build` va `npm start`.
 | `GEMINI_MODEL` | Imtihon oluvchi modeli (standart: `gemini-flash-latest`) |
 | `GEMINI_STT_MODEL` | Transkripsiya modeli (masalan, `gemini-3.5-transcribe`) |
 | `GEMINI_TTS_MODEL` | TTS modeli. Bo‘sh qoldirilsa, brauzer `speechSynthesis` ishlatiladi |
-| `DATABASE_URL` | `file:./dev.db` (SQLite) yoki PostgreSQL URL |
+| `DATABASE_URL` | PostgreSQL pooled ulanishi (Vercel/Neon avtomatik beradi) |
+| `DATABASE_URL_UNPOOLED` | To'g'ridan-to'g'ri ulanish, migratsiyalar uchun (Vercel/Neon avtomatik beradi) |
 | `RATE_LIMIT_PER_MINUTE`, `MAX_AUDIO_MB` | Cheklovlar |
 | `JWT_SECRET` | **Majburiy (production).** Kamida 32 belgili tasodifiy matn |
 | `ADMIN_EMAILS` | Doim ADMIN bo'ladigan emaillar (vergul bilan). Ro'yxatdan o'tishda va har kirishda tekshiriladi |
@@ -70,13 +71,18 @@ Ishlab chiqarish uchun: `npm run build` va `npm start`.
 
 > Model nomlari tez-tez yangilanadi. Joriy ro‘yxatni https://ai.google.dev/gemini-api/docs/models sahifasidan tekshirib, `.env` ga yozing.
 
-### PostgreSQL
+### Vercel'ga joylash (baza ham Vercel'da)
 
-```powershell
-# .env: DATABASE_URL="postgresql://user:pass@localhost:5432/ielts?schema=public"
-npm run db:pg:generate
-npm run db:pg:push
-```
+1. [vercel.com/new](https://vercel.com/new) da GitHub'dagi `IELTS-EXAM` reposini import qiling.
+2. Loyiha ichida **Storage → Create Database → Neon (Serverless Postgres)** ni tanlang, bepul tarifni oling va loyihaga ulang (Connect Project). Vercel `DATABASE_URL` va `DATABASE_URL_UNPOOLED` ni o'zi qo'shadi.
+3. **Settings → Environment Variables** ga qo'shing: `JWT_SECRET` (majburiy), `ADMIN_EMAILS`, `GEMINI_API_KEY` (ixtiyoriy).
+4. **Deployments → Redeploy**. Build paytida `scripts/migrate.mjs` jadvallarni avtomatik yaratadi (`prisma migrate deploy`).
+5. Saytni ochib, `ADMIN_EMAILS` dagi email bilan ro'yxatdan o'ting.
+
+Kompyuterda o'sha bazadan foydalanish: `npx vercel link` va `npx vercel env pull .env`.
+Bazasiz tez sinash uchun SQLite varianti bor: `.env` da `DATABASE_URL="file:./dev.db"`, so'ng `npm run db:sqlite:generate && npm run db:sqlite:push`.
+
+Sxema o'zgarsa: `npm run db:migrate:dev -- --name nom` yangi migratsiya yaratadi.
 
 Baza ulanmagan bo‘lsa ham ilova ishlayveradi: sessiyalar tarixi brauzerning `localStorage` xotirasida saqlanadi, serverga yozish esa o‘tkazib yuboriladi.
 
