@@ -4,12 +4,15 @@ import { BarChart3, Crown, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { logout } from "@/lib/auth/client";
-import { ROLE_LABELS, type PublicUser } from "@/lib/auth/roles";
+import type { PublicUser } from "@/lib/auth/roles";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import type { Quota } from "./ExamApp";
 import { ThemeToggle, cn } from "./ui";
 
 // Chap panel pastidagi foydalanuvchi kartasi: ism, rollar, limit, admin/menejer havolalari, chiqish
 export function UserMenu({ user, quota }: { user: PublicUser; quota: Quota | null }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -32,26 +35,26 @@ export function UserMenu({ user, quota }: { user: PublicUser; quota: Quota | nul
             <div className="mt-1 flex flex-wrap gap-1">
               {user.rights.map((r) => (
                 <span key={r} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px]">
-                  {ROLE_LABELS[r]}
+                  {t(`role.${r}`)}
                 </span>
               ))}
             </div>
             {quota && (
               <div className="mt-2 text-xs text-muted">
-                {quota.limit === null ? "Imtihonlar: cheksiz" : `Bugun qoldi: ${quota.left} / ${quota.limit} imtihon`}
+                {quota.limit === null ? t("user.unlimited") : t("user.leftToday", { left: quota.left ?? 0, limit: quota.limit })}
               </div>
             )}
           </div>
           {user.isAdmin && (
-            <MenuLink href="/admin" icon={<ShieldCheck size={16} />} label="Admin panel" />
+            <MenuLink href="/admin" icon={<ShieldCheck size={16} />} label={t("user.adminPanel")} />
           )}
-          {user.isManager && <MenuLink href="/manager" icon={<BarChart3 size={16} />} label="Natijalar statistikasi" />}
-          {!user.isPremium && <MenuLink href="/plans" icon={<Crown size={16} />} label="Premium rejim" />}
+          {user.isManager && <MenuLink href="/manager" icon={<BarChart3 size={16} />} label={t("user.stats")} />}
+          {!user.isPremium && <MenuLink href="/plans" icon={<Crown size={16} />} label={t("user.premium")} />}
           <button
             onClick={() => void logout()}
             className="flex w-full items-center gap-2 px-3 py-2 text-left text-danger hover:bg-surface-2"
           >
-            <LogOut size={16} /> Chiqish
+            <LogOut size={16} /> {t("auth.logout")}
           </button>
         </div>
       )}
@@ -66,10 +69,11 @@ export function UserMenu({ user, quota }: { user: PublicUser; quota: Quota | nul
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{user.name || user.email.split("@")[0]}</span>
             <span className="block truncate text-xs text-muted">
-              {extraRoles.length ? extraRoles.map((r) => ROLE_LABELS[r]).join(", ") : "Bepul reja"}
+              {extraRoles.length ? extraRoles.map((r) => t(`role.${r}`)).join(", ") : t("user.freePlan")}
             </span>
           </span>
         </button>
+        <LanguageSwitcher compact up />
         <ThemeToggle />
       </div>
     </div>

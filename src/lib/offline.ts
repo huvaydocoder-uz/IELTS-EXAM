@@ -1,3 +1,5 @@
+import { createT, type TFunction } from "./i18n/translate";
+import { scriptedQuestion, type SpeakingPlan } from "./content/speaking-bank";
 import { planTurn } from "./exam-machine";
 import { applyUzbekPenalty, overallBand } from "./scoring";
 import type { CriteriaScores, CueCard, Stage, TurnFeedback } from "./types";
@@ -19,8 +21,16 @@ const PART3: string[] = [
   "How do you think this will change in the next twenty years?",
 ];
 
-export function offlineReply(stage: Stage, asked: number, cueCard: CueCard | null): string {
+export function offlineReply(stage: Stage, asked: number, cueCard: CueCard | null, speakingPlan?: SpeakingPlan | null): string {
   const plan = planTurn(stage, asked);
+  const scripted = scriptedQuestion(speakingPlan, stage, asked, plan.nextStage);
+  if (scripted) {
+    if (stage === "PART_2_SPEAK") {
+      return `Thank you. We've been talking about your Part 2 topic, and now I'd like to discuss some more general questions related to it. ${scripted.question}`;
+    }
+    const intro = scripted.newTopic ? `Now let's talk about ${scripted.newTopic.toLowerCase()}. ` : "";
+    return `${stage === "PART_1" && asked === 1 ? "Thank you. " : ""}${intro}${scripted.question}`;
+  }
   if (stage === "IDLE") {
     return "Good afternoon. I will be your examiner today, and this is the IELTS Speaking test. Could you tell me your full name and where you are from, please?";
   }
@@ -38,7 +48,7 @@ export function offlineReply(stage: Stage, asked: number, cueCard: CueCard | nul
 const LINKERS = /\b(however|although|moreover|furthermore|because|therefore|for example|for instance|on the other hand|in addition|whereas|while|actually|personally)\b/gi;
 const COMPLEX = /\b(which|who|whose|if|unless|would|had been|have been|being|whereas|since)\b/gi;
 
-export function heuristicFeedback(answer: string, uzbekFragments: string[], pronunciationBand?: number): TurnFeedback {
+export function heuristicFeedback(answer: string, uzbekFragments: string[], pronunciationBand?: number, t: TFunction = createT("uz")): TurnFeedback {
   const words = answer.trim().split(/\s+/).filter(Boolean);
   const n = words.length;
   const unique = new Set(words.map((w) => w.toLowerCase().replace(/[^a-z']/g, ""))).size;
@@ -59,12 +69,9 @@ export function heuristicFeedback(answer: string, uzbekFragments: string[], pron
   return {
     scores: final,
     band: overallBand(final),
-    comment:
-      n < 15
-        ? "Javob juda qisqa. Fikringizni sabab va misol bilan kengaytiring (oflayn taxminiy baho)."
-        : "Javob tushunarli. Ko'proq bog'lovchi va murakkab gaplardan foydalaning (oflayn taxminiy baho).",
+    comment: n < 15 ? t("off.short") : t("off.ok"),
     uzbekMixingNote: uzbekFragments.length
-      ? `O'zbekcha so'zlar ishlatildi: ${uzbekFragments.slice(0, 6).join(", ")}. Bu lug'at boyligi balini pasaytiradi.`
+      ? t("off.mixed", { words: uzbekFragments.slice(0, 6).join(", ") })
       : null,
   };
 }

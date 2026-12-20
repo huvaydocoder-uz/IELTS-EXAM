@@ -1,6 +1,6 @@
-# IELTS Speaking Examiner
+# IELTS Exam — Speaking, Writing, Reading
 
-IELTS Speaking darajasini tekshiruvchi veb-ilova. Ko‘rinishi Claude ilovasiga o‘xshaydi. Texnologiyalar: **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 + Google Gemini (`@google/genai`) + Prisma**.
+IELTS darajasini tekshiruvchi veb-ilova: Speaking (ovozli imtihon oluvchi), Writing (Task 1 va Task 2, AI baholash) va Reading (matnlar va avtomatik ball). Interfeys 3 tilda: o‘zbek, ingliz, rus. Ko‘rinishi Claude ilovasiga o‘xshaydi. Texnologiyalar: **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 + Google Gemini (`@google/genai`) + Prisma**.
 
 ```
 Ovoz (mikrofon) → /api/stt (Gemini transkripsiya) → /api/exam/turn (imtihon oluvchi, FAQAT inglizcha)
@@ -91,8 +91,8 @@ Baza ulanmagan bo‘lsa ham ilova ishlayveradi: sessiyalar tarixi brauzerning `l
 
 | Rol | Ruxsatlar |
 |---|---|
-| USER | Imtihon topshirish, kuniga `FREE_EXAMS_PER_DAY` ta (standart: 3), faqat o'z sessiyalari |
-| PREMIUM | Cheksiz imtihon |
+| USER | Kuniga jami `FREE_EXAMS_PER_DAY` ta Speaking yoki Writing (standart: 3), Reading cheksiz, faqat o'z natijalari |
+| PREMIUM | Cheksiz Speaking va Writing, AI yaratgan Reading matnlari |
 | MANAGER | Cheksiz imtihon, `/manager`: barcha natijalar statistikasi |
 | ADMIN | Hammasi, `/admin`: foydalanuvchilar, rollarni berish/olish, o'chirish |
 
@@ -110,6 +110,13 @@ Baza ulanmagan bo‘lsa ham ilova ishlayveradi: sessiyalar tarixi brauzerning `l
 | `GET /api/manager/stats` | MANAGER / ADMIN |
 
 Server bo'lmagan mijozlar `Authorization: Bearer <accessToken>` sarlavhasidan ham foydalanishi mumkin.
+
+## Bo‘limlar
+
+- **Speaking** (`/`): har sessiyada tasodifiy reja — Part 1 uchun 26 mavzudan 3 tasi, 42 ta Cue Card va ularning Part 3 savollari (`src/lib/content/speaking-bank.ts`). Yaqinda tushgan kartalar takrorlanmaydi. 12 ta imtihon oluvchi (`src/lib/examiners.ts`).
+- **Writing** (`/writing`): 12 ta Task 1 grafik/jadval (SVG) va 32 ta Task 2 mavzu (`src/lib/content/writing-bank.ts`). Taymer, so‘z sanagich, qoralama avtomatik saqlanadi. `/api/writing/evaluate` — 4 rasmiy mezon, xatolar tuzatilishi va Band 8+ namuna (kalitsiz — oflayn taxmin).
+- **Reading** (`/reading`): 6 ta asl akademik matn, har birida 12 savol (True/False/Not Given, test, bo‘sh joy to‘ldirish). Javoblar faqat serverda tekshiriladi. Premium foydalanuvchilar `/api/reading/generate` orqali AI yaratgan yangi matn oladi.
+- **Tillar:** `lang` cookie (uz/en/ru), matnlar `src/lib/i18n/messages.ts` da. AI izohlari ham tanlangan tilda yoziladi, imtihon mazmuni esa inglizcha qoladi.
 
 ## 3. Xavfsizlik va barqarorlik
 

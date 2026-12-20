@@ -5,9 +5,12 @@ import { examsLeftToday } from "@/lib/auth/quota";
 import { assertSessionAccess, requireUser } from "@/lib/auth/service";
 import { safeDb } from "@/lib/db";
 import { getExaminer } from "@/lib/examiners";
-import { pickCueCard, planTurn } from "@/lib/exam-machine";
+import { createSpeakingPlan, scriptedQuestion, type SpeakingPlan } from "@/lib/content/speaking-bank";
+import { planTurn } from "@/lib/exam-machine";
 import { generateJson, hasGeminiKey, TurnSchema } from "@/lib/gemini";
 import { detectUzbek, heuristicFeedback, offlineReply } from "@/lib/offline";
+import { createT } from "@/lib/i18n/translate";
+import { langFromRequest, langInfo } from "@/lib/i18n/config";
 import { buildExaminerSystemPrompt, buildTurnPrompt, looksNonEnglish } from "@/lib/prompts";
 import { applyUzbekPenalty, overallBand, roundHalf } from "@/lib/scoring";
 import { STAGES, type CueCard, type TurnFeedback } from "@/lib/types";
@@ -21,7 +24,16 @@ const CueCardSchema = z.object({
   closing: z.string().max(300),
 });
 
+const PlanSchema = z.object({
+  part1: z.array(z.object({ topic: z.string().max(100), questions: z.array(z.string().max(300)).max(6) })).max(5),
+  cardId: z.string().max(64),
+  cueCard: CueCardSchema,
+  part3: z.array(z.string().max(300)).max(8),
+});
+
 const Body = z.object({
+  plan: PlanSchema.nullable().optional(),
+  avoidCardIds: z.array(z.string().max(64)).max(50).optional(),
   sessionId: z.string().max(64).nullable().optional(),
   examinerId: z.string().max(64),
   stage: z.enum(STAGES),
@@ -51,6 +63,7 @@ export async function POST(req: Request) {
     const limited = checkRate(req, "turn", undefined, user.id);
     if (limited) return limited;
     const body = Body.parse(await req.json());
+    const lang = langFromRequest(req);
 
     // Avtorizatsiya: mavjud sessiya faqat egasiga; yangi imtihon — kunlik limit bo'yicha
     if (body.sessionId) {
@@ -67,7 +80,13 @@ export async function POST(req: Request) {
     }
     const examiner = getExaminer(body.examinerId);
     const plan = planTurn(body.stage, body.askedInStage);
-    const cueCard: CueCard | null = plan.needsCueCard ? pickCueCard() : (body.cueCard ?? null);
+    // Har bir imtihon uchun tasodifiy savollar rejasi (boshida yaratiladi, keyin client qaytarib yuboradi)
+    const speakingPlan: SpeakingPlan = body.plan ?? createSpeakingPlan(body.avoidCardIds);
+    const cueCard: CueCard | null = plan.needsCueCard ? speakingPlan.cueCard : (body.cueCard ?? null);
+    const scripted = scriptedQuestion(speakingPlan, body.stage, body.askedInStage, plan.nextStage);
+    const instruction = scripted
+      ? `${plan.instruction}\nUse this question (rephrase naturally if you like, keep its meaning)${scripted.newTopic ? `, introducing the new topic "${scripted.newTopic}" in a few words` : ""}: "${scripted.question}"`
+      : plan.instruction;
     const evaluate = plan.evaluateAnswer && Boolean(body.answer?.trim());
 
     // O'zbekcha aralashuvni aniqlash: STT natijasi + matnli evristika
@@ -84,13 +103,13 @@ export async function POST(req: Request) {
 
     if (!hasGeminiKey()) {
       offline = true;
-      reply = offlineReply(body.stage, body.askedInStage, cueCard);
-      if (evaluate && body.answer) feedback = heuristicFeedback(body.answer, fragments, body.stt?.pronunciationBand);
+      reply = offlineReply(body.stage, body.askedInStage, cueCard, speakingPlan);
+      if (evaluate && body.answer) feedback = heuristicFeedback(body.answer, fragments, body.stt?.pronunciationBand, createT(lang));
     } else {
-      const system = buildExaminerSystemPrompt(examiner);
+      const system = buildExaminerSystemPrompt(examiner, langInfo(lang).aiName);
       const prompt = buildTurnPrompt({
         stage: body.stage,
-        instruction: plan.instruction,
+        instruction,
         history: body.history,
         answer: body.answer,
         evaluate,
@@ -172,6 +191,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       sessionId,
+      plan: speakingPlan,
       reply,
       nextStage: plan.nextStage,
       askedInStage,

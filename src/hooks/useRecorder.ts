@@ -106,10 +106,10 @@ export function useRecorder({ maxSeconds = 180 }: { maxSeconds?: number } = {}) 
       const name = (err as DOMException)?.name;
       if (name === "NotAllowedError" || name === "SecurityError") {
         setStatus("denied");
-        setError("Mikrofonga ruxsat berilmadi. Matnli rejimdan foydalanishingiz mumkin.");
+        setError("rec.denied"); // tarjima kaliti — Composer'da ko'rsatiladi
       } else {
         setStatus("idle");
-        setError("Mikrofon topilmadi yoki band. Matnli rejimdan foydalaning.");
+        setError("rec.nodevice");
       }
     }
   }, [cleanup]);

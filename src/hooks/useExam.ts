@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
+import { apiErrorMessage } from "@/lib/i18n/api-error";
+import { useI18n } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
+import type { SpeakingPlan } from "@/lib/content/speaking-bank";
 import { acceptsAnswers } from "@/lib/exam-machine";
 import type { ChatMessage, CueCard, FinalReport, SessionSummary, Stage, SttMeta, TurnFeedback } from "@/lib/types";
 
@@ -49,6 +53,9 @@ function loadSessions(): SessionSummary[] {
   }
 }
 
+// Joriy tarjima funksiyasi (hook ichida yangilanadi) — xato xabarlarini tarjima qilish uchun
+let currentT: TFunction | null = null;
+
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const res = await authFetch(url, {
     method: "POST",
@@ -56,12 +63,32 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `Server xatosi (${res.status})`);
+  if (!res.ok) throw new Error(currentT ? apiErrorMessage(data as never, currentT, res.status) : (data.error ?? `HTTP ${res.status}`));
   return data;
+}
+
+const RECENT_CARDS_KEY = "ielts.recentCards.v1";
+
+/** Yaqinda berilgan Cue Card'lar — keyingi imtihonlarda takrorlanmasligi uchun */
+function recentCards(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_CARDS_KEY) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+function rememberCard(id: string) {
+  try {
+    localStorage.setItem(RECENT_CARDS_KEY, JSON.stringify([id, ...recentCards().filter((x) => x !== id)].slice(0, 25)));
+  } catch {
+    /* e'tiborsiz */
+  }
 }
 
 interface TurnResponse {
   sessionId: string | null;
+  plan?: SpeakingPlan;
   reply: string;
   nextStage: Stage;
   askedInStage: number;
@@ -72,6 +99,8 @@ interface TurnResponse {
 }
 
 export function useExam(examinerId: string, userId?: string) {
+  const { t } = useI18n();
+  currentT = t;
   if (userId) STORAGE_KEY = `ielts.sessions.v1.${userId}`;
   const [localId, setLocalId] = useState(uid);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -89,6 +118,7 @@ export function useExam(examinerId: string, userId?: string) {
   const [readOnly, setReadOnly] = useState(false);
   const [sessionExaminer, setSessionExaminer] = useState(examinerId);
   const busy = useRef(false);
+  const planRef = useRef<SpeakingPlan | null>(null);
 
   useEffect(() => {
     setSessions(loadSessions());
@@ -136,6 +166,8 @@ export function useExam(examinerId: string, userId?: string) {
           .map((m) => ({ role: m.role as "examiner" | "candidate", text: m.text })),
         answer: args.answer,
         cueCard: args.card,
+        plan: planRef.current,
+        avoidCardIds: planRef.current ? undefined : recentCards(),
         stt: args.meta
           ? {
               languageDetected: args.meta.languageDetected,
@@ -153,6 +185,10 @@ export function useExam(examinerId: string, userId?: string) {
       }));
       setOffline(res.offline);
       if (res.sessionId) setSessionId(res.sessionId);
+      if (res.plan && !planRef.current) {
+        planRef.current = res.plan;
+        rememberCard(res.plan.cardId);
+      }
       if (res.cueCard) setCueCard(res.cueCard);
       if (res.feedback && args.candidateId) {
         const fb = res.feedback;
@@ -171,6 +207,7 @@ export function useExam(examinerId: string, userId?: string) {
     if (busy.current) return;
     busy.current = true;
     setLocalId(uid());
+    planRef.current = null;
     setSessionId(null);
     setMessages([]);
     setCueCard(null);
@@ -198,7 +235,7 @@ export function useExam(examinerId: string, userId?: string) {
     form.append("audio", blob, `answer.${ext}`);
     const res = await authFetch("/api/stt", { method: "POST", body: form });
     const data = (await res.json().catch(() => ({}))) as SttResult & { error?: string };
-    if (!res.ok) throw new Error(data.error ?? "STT xatosi");
+    if (!res.ok) throw new Error(currentT ? apiErrorMessage(data as never, currentT, res.status) : (data.error ?? "STT"));
     setMetrics((m) => ({
       ...m,
       sttLatencyMs: data.latencyMs,
@@ -276,7 +313,7 @@ export function useExam(examinerId: string, userId?: string) {
     // Salomlashuvdagi ism-familiya javobi baholanmaydi
     const scored = turns.slice(1);
     if (scored.length === 0) {
-      setError("Hisobot uchun kamida bitta baholanadigan javob kerak.");
+      setError(t("sp.err.needAnswer"));
       return;
     }
     setReportLoading(true);
@@ -327,6 +364,7 @@ export function useExam(examinerId: string, userId?: string) {
 
   const reset = useCallback(() => {
     setLocalId(uid());
+    planRef.current = null;
     setSessionId(null);
     setMessages([]);
     setStage("IDLE");

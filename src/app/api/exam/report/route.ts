@@ -6,7 +6,9 @@ import { safeDb } from "@/lib/db";
 import { getExaminer } from "@/lib/examiners";
 import { generateJson, hasGeminiKey, ReportSchema } from "@/lib/gemini";
 import { detectUzbek } from "@/lib/offline";
-import { buildReportPrompt, REPORT_SYSTEM_PROMPT } from "@/lib/prompts";
+import { buildReportPrompt, reportSystemPrompt } from "@/lib/prompts";
+import { createT } from "@/lib/i18n/translate";
+import { langFromRequest, langInfo } from "@/lib/i18n/config";
 import { averageScores, normalizeScores, overallBand, roundHalf } from "@/lib/scoring";
 import { STAGES, type CriteriaScores, type FinalReport } from "@/lib/types";
 
@@ -46,6 +48,8 @@ export async function POST(req: Request) {
     const limited = checkRate(req, "report", 10, user.id);
     if (limited) return limited;
     const body = Body.parse(await req.json());
+    const lang = langFromRequest(req);
+    const tr = createT(lang);
     if (body.sessionId) await assertSessionAccess(body.sessionId, user);
     const examiner = getExaminer(body.examinerId);
     const turns = body.turns.map((t, index) => {
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
 
     if (hasGeminiKey()) {
       const out = await generateJson({
-        system: `${REPORT_SYSTEM_PROMPT}\nExaminer persona strictness: ${examiner.strictness}.`,
+        system: `${reportSystemPrompt(langInfo(lang).aiName)}\nExaminer persona strictness: ${examiner.strictness}.`,
         parts: [{ text: buildReportPrompt(turns) }],
         schema: ReportSchema,
         timeoutMs: 90_000,
@@ -76,7 +80,7 @@ export async function POST(req: Request) {
         uzbekMixing: {
           count: mixedCount,
           fragments: allFragments,
-          note: out.uzbekMixingNote || (mixedCount ? "" : "O'zbekcha aralashuv aniqlanmadi. Ajoyib!"),
+          note: out.uzbekMixingNote || (mixedCount ? "" : tr("off.noMixGreat")),
         },
         strengths: out.strengths,
         improvements: out.improvements,
@@ -103,26 +107,26 @@ export async function POST(req: Request) {
         overall: overallBand(criteria),
         criteria,
         criteriaComments: {
-          fluency: "Oflayn taxmin: javob uzunligi va bog'lovchilar asosida.",
-          lexical: "Oflayn taxmin: so'z xilma-xilligi asosida.",
-          grammar: "Oflayn taxmin: murakkab tuzilmalar soni asosida.",
-          pronunciation: "Matnli rejimda talaffuz aniq baholanmaydi.",
+          fluency: tr("off.fluency"),
+          lexical: tr("off.lexical"),
+          grammar: tr("off.grammar"),
+          pronunciation: tr("off.pron"),
         },
         uzbekMixing: {
           count: mixedCount,
           fragments: allFragments,
-          note: mixedCount ? "O'zbekcha so'zlar lug'at boyligi balini pasaytirdi." : "O'zbekcha aralashuv aniqlanmadi.",
+          note: mixedCount ? tr("off.mixLowered") : tr("off.noMix"),
         },
-        strengths: ["Imtihonni oxirigacha yakunladingiz."],
+        strengths: [tr("off.finished")],
         improvements: [
-          "To'liq AI tahlili va Band 8+ namunalar uchun GEMINI_API_KEY ni sozlang.",
-          "Javoblarni sabab + misol + xulosa tuzilmasida kengaytiring.",
+          tr("off.setKey"),
+          tr("off.structure"),
         ],
         answers: turns.map((t) => ({
           stage: t.stage,
           question: t.question,
           answer: t.answer,
-          analysis: "Oflayn rejim — batafsil tahlil mavjud emas.",
+          analysis: tr("off.noAnalysis"),
           band: t.scores ? overallBand(normalizeScores(t.scores)) : 0,
           modelAnswer: "",
         })),

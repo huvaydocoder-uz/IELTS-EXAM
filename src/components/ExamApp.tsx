@@ -10,7 +10,9 @@ import { useTTS } from "@/hooks/useTTS";
 import { authFetch } from "@/lib/auth/client";
 import type { PublicUser } from "@/lib/auth/roles";
 import { DEFAULT_EXAMINER_ID, getExaminer } from "@/lib/examiners";
-import { EXAM_CONFIG, STAGE_LABELS, acceptsAnswers, examProgress, formatTime } from "@/lib/exam-machine";
+import { EXAM_CONFIG, acceptsAnswers, examProgress, formatTime } from "@/lib/exam-machine";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { detectUzbek } from "@/lib/offline";
 import type { Examiner } from "@/lib/types";
 import { ChatMessages } from "./ChatMessages";
@@ -28,6 +30,7 @@ type ServerStatus = { gemini: boolean; database: boolean; ttsModel: string | nul
 export type Quota = { limit: number | null; used: number; left: number | null };
 
 export function ExamApp({ user }: { user: PublicUser }) {
+  const { t } = useI18n();
   const [quota, setQuota] = useState<Quota | null>(null);
   const refreshQuota = useCallback(() => {
     authFetch("/api/auth/me")
@@ -117,10 +120,10 @@ export function ExamApp({ user }: { user: PublicUser }) {
     const [blob, browserText] = await Promise.all([rawRecorder.stop(), browserStt.stop()]);
     if (!blob) return;
     if (blob.size < 1500) {
-      exam.setError("Yozuv juda qisqa. Qaytadan gapirib ko'ring.");
+      exam.setError(t("sp.err.tooShort"));
       return;
     }
-    setBusy("Ovoz matnga o'girilmoqda…");
+    setBusy(t("sp.busy.stt"));
     try {
       // Gemini kaliti bo'lmasa yoki Gemini STT xato bersa — brauzer transkripsiyasiga o'tamiz
       const useGemini = status?.gemini !== false;
@@ -136,8 +139,8 @@ export function ExamApp({ user }: { user: PublicUser }) {
         if (!browserText) {
           exam.setError(
             browserStt.supported
-              ? "Nutq aniqlanmadi. Inglizcha aniqroq gapirib ko'ring yoki javobni yozib yuboring."
-              : "Bu brauzer ovozni matnga o'gira olmaydi (Chrome yoki Edge'dan foydalaning) — javobni yozib yuboring.",
+              ? t("sp.err.noSpeech")
+              : t("sp.err.noBrowserStt"),
           );
           return;
         }
@@ -152,10 +155,10 @@ export function ExamApp({ user }: { user: PublicUser }) {
         } as unknown as Awaited<ReturnType<typeof exam.transcribe>>;
       }
       if (!stt.rawTranscript.trim() || stt.languageDetected === "silence") {
-        exam.setError("Nutq aniqlanmadi. Mikrofonni tekshirib, qayta urinib ko'ring.");
+        exam.setError(t("sp.err.checkMic"));
         return;
       }
-      setBusy("Imtihon oluvchi o'ylayapti…");
+      setBusy(t("sp.busy.thinking"));
       await exam.submitAnswer(stt.rawTranscript, {
         source: "voice",
         languageDetected: stt.languageDetected,
@@ -170,7 +173,7 @@ export function ExamApp({ user }: { user: PublicUser }) {
     } finally {
       setBusy(null);
     }
-  }, [exam, rawRecorder, browserStt, status]);
+  }, [exam, rawRecorder, browserStt, status, t]);
 
   // 2-qism: gapirish taymeri (2 daqiqa) → vaqt tugasa avtomatik yuborish
   const speakRunning = exam.stage === "PART_2_SPEAK" && !tts.speaking && !tts.loading && !busy && !exam.loading;
@@ -196,7 +199,7 @@ export function ExamApp({ user }: { user: PublicUser }) {
 
   const sendText = async (text: string) => {
     const uz = detectUzbek(text);
-    setBusy("Imtihon oluvchi o'ylayapti…");
+    setBusy(t("sp.busy.thinking"));
     try {
       await exam.submitAnswer(text, {
         source: "text",
@@ -235,12 +238,12 @@ export function ExamApp({ user }: { user: PublicUser }) {
   const started = exam.messages.length > 0;
   const placeholder =
     exam.stage === "PART_2_PREP"
-      ? "Tayyorlanish vaqti… eslatmalarni kartochkaga yozing"
+      ? t("sp.ph.prep")
       : exam.readOnly
-        ? "Bu saqlangan sessiya (faqat ko'rish)"
+        ? t("sp.ph.readonly")
         : exam.stage === "EVALUATION"
-          ? "Imtihon yakunlandi"
-          : "Inglizcha javob yozing yoki mikrofonni bosing…";
+          ? t("sp.ph.finished")
+          : t("sp.ph.answer");
 
   const caption = useMemo(() => {
     if (!tts.speaking || !tts.text) return null;
@@ -279,23 +282,23 @@ export function ExamApp({ user }: { user: PublicUser }) {
         {/* Yuqori panel: joriy qism, taymer, progress */}
         <header className="flex items-center gap-2 border-b border-line px-3 py-2">
           {!leftOpen && (
-            <IconButton onClick={() => setLeftOpen(true)} aria-label="Chap panel">
+            <IconButton onClick={() => setLeftOpen(true)} aria-label={t("sp.leftPanel")}>
               <PanelLeft size={18} />
             </IconButton>
           )}
           <button
             onClick={() => setPickerOpen(true)}
             className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface-2"
-            title="Imtihon oluvchini almashtirish"
+            title={t("examiner.change")}
           >
             <Avatar examiner={examiner} size={26} />
             <span className="hidden text-sm font-medium sm:inline">{examiner.name}</span>
           </button>
           <div className="mx-2 flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-center gap-2 text-xs">
-              <span className="truncate font-medium">{STAGE_LABELS[exam.stage]}</span>
-              {exam.offline && <span className="rounded bg-warn/15 px-1.5 py-0.5 text-warn">oflayn demo</span>}
-              {exam.readOnly && <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted">arxiv</span>}
+              <span className="truncate font-medium">{t(`stage.${exam.stage}`)}</span>
+              {exam.offline && <span className="rounded bg-warn/15 px-1.5 py-0.5 text-warn">{t("common.offlineDemo")}</span>}
+              {exam.readOnly && <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted">{t("common.archive")}</span>}
             </div>
             <div className="h-1 w-full max-w-xs overflow-hidden rounded-full bg-surface-2">
               <div className="h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
@@ -312,7 +315,7 @@ export function ExamApp({ user }: { user: PublicUser }) {
               {formatTime(exam.stage === "PART_2_PREP" ? prepLeft : speakLeft)}
             </span>
           )}
-          <IconButton onClick={() => setRightOpen((v) => !v)} aria-label="Ko'rsatkichlar paneli">
+          <IconButton onClick={() => setRightOpen((v) => !v)} aria-label={t("sp.insightsPanel")}>
             <PanelRight size={18} />
           </IconButton>
         </header>
@@ -344,21 +347,21 @@ export function ExamApp({ user }: { user: PublicUser }) {
               {exam.reportLoading && (
                 <div className="mx-auto my-6 flex max-w-3xl items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-4 text-sm">
                   <LoaderCircle className="animate-spin text-accent" size={18} />
-                  Yakuniy hisobot va Band 8+ namunaviy javoblar tayyorlanmoqda…
+                  {t("sp.reportLoading")}
                 </div>
               )}
               {exam.report && <ReportView report={exam.report} onNew={newExam} />}
               {exam.stage === "EVALUATION" && !exam.report && !exam.reportLoading && !exam.readOnly && (
                 <div className="mx-auto my-4 max-w-3xl px-4">
                   <button onClick={() => void exam.generateReport()} className="rounded-lg bg-accent px-4 py-2 text-sm text-white">
-                    Hisobotni qayta yaratish
+                    {t("sp.regenReport")}
                   </button>
                 </div>
               )}
               {!exam.report && !exam.readOnly && exam.stage !== "EVALUATION" && exam.messages.some((m) => m.feedback) && (
                 <div className="mx-auto max-w-3xl px-4 pb-2 text-right">
                   <button onClick={() => void exam.generateReport()} className="text-xs text-muted underline hover:text-ink">
-                    Imtihonni hozir yakunlab, baholash
+                    {t("sp.finishNow")}
                   </button>
                 </div>
               )}
@@ -370,7 +373,7 @@ export function ExamApp({ user }: { user: PublicUser }) {
           <div className="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
             <span>{exam.error}</span>
             <button onClick={() => exam.setError(null)} className="text-xs underline">
-              yopish
+              {t("common.dismiss")}
             </button>
           </div>
         )}
@@ -385,7 +388,7 @@ export function ExamApp({ user }: { user: PublicUser }) {
           <div className="no-print mx-auto mb-2 flex max-w-3xl items-center gap-2 rounded-full bg-ink/85 px-4 py-1.5 text-sm text-bg" lang="en">
             <Subtitles size={14} className="shrink-0 opacity-70" />
             <span>{caption}</span>
-            <span className="text-[10px] opacity-60">{tts.engine === "gemini" ? "Gemini TTS" : "brauzer"}</span>
+            <span className="text-[10px] opacity-60">{tts.engine === "gemini" ? "Gemini TTS" : t("sp.engine.browser")}</span>
           </div>
         )}
 
@@ -393,7 +396,7 @@ export function ExamApp({ user }: { user: PublicUser }) {
           <Composer
             recorder={recorder}
             disabled={composerDisabled}
-            busyLabel={busy ?? (exam.loading ? "Imtihon oluvchi o'ylayapti…" : null)}
+            busyLabel={busy ?? (exam.loading ? t("sp.busy.thinking") : null)}
             placeholder={placeholder}
             onSendText={sendText}
             onStopAndSend={() => void stopAndSend()}
@@ -445,19 +448,19 @@ function Welcome({
   loading: boolean;
   error: string | null;
 }) {
+  const { t } = useI18n();
   const steps = [
-    ["🎙️", "Ovoz", "Inglizcha (yoki aralash) gapirasiz"],
-    ["📝", "Gemini STT", "Ovoz matnga o'giriladi, til aniqlanadi"],
-    ["🧑‍🏫", "Imtihon oluvchi", "Faqat inglizcha savol beradi va baholaydi"],
-    ["🔊", "TTS", "Javob ovozda eshittiriladi, subtitr bilan"],
+    ["🎙️", t("sp.step.voice"), t("sp.step.voice.desc")],
+    ["📝", "Gemini STT", t("sp.step.stt.desc")],
+    ["🧑‍🏫", t("examiner.label"), t("sp.step.examiner.desc")],
+    ["🔊", "TTS", t("sp.step.tts.desc")],
   ];
   return (
     <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-4 py-10 text-center">
       <span className="text-4xl text-accent">✺</span>
-      <h1 className="mt-3 font-serif text-3xl sm:text-4xl">IELTS Speaking darajangizni tekshiring</h1>
+      <h1 className="mt-3 font-serif text-3xl sm:text-4xl">{t("sp.welcome.title")}</h1>
       <p className="mt-3 text-muted">
-        To&apos;liq 3 qismli sinov: tanishuv, Cue Card (1 daqiqa tayyorlanish + 2 daqiqa gapirish) va chuqur muhokama.
-        Oxirida 4 mezon bo&apos;yicha Band balli va Band 8+ namunaviy javoblar.
+        {t("sp.welcome.text")}
       </p>
 
       <div className="mt-6 grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
@@ -477,11 +480,11 @@ function Welcome({
         <div className="min-w-0 flex-1">
           <div className="font-medium">{examiner.name}</div>
           <div className="text-xs text-muted">
-            {examiner.accent} · {examiner.description}
+            {t(`ex.${examiner.id}.accent` as MessageKey)} · {t(`ex.${examiner.id}.desc` as MessageKey)}
           </div>
         </div>
         <button onClick={onPick} className="rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-surface-2">
-          Almashtirish
+          {t("sp.change")}
         </button>
       </div>
 
@@ -491,10 +494,10 @@ function Welcome({
         className="mt-5 inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-medium text-white shadow-sm hover:opacity-90 disabled:opacity-60"
       >
         {loading && <LoaderCircle size={18} className="animate-spin" />}
-        Imtihonni boshlash
+        {t("sp.start")}
       </button>
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-      <p className="mt-4 text-xs text-muted">Mikrofon ruxsati so&apos;raladi. Ruxsat bermasangiz, javoblarni yozma kiritishingiz mumkin.</p>
+      <p className="mt-4 text-xs text-muted">{t("sp.micNote")}</p>
     </div>
   );
 }

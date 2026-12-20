@@ -1,7 +1,10 @@
 "use client";
 
 import { Check, Play, X } from "lucide-react";
-import { EXAMINERS } from "@/lib/examiners";
+import { Shuffle } from "lucide-react";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { EXAMINERS, randomExaminer } from "@/lib/examiners";
 import type { Examiner } from "@/lib/types";
 import { Avatar, IconButton, cn } from "./ui";
 
@@ -21,10 +24,11 @@ export function ExaminerPicker({
   onPreview: (e: Examiner) => void;
   onStart?: () => void;
 }) {
+  const { t } = useI18n();
   if (!open) return null;
   const groups: { title: string; list: Examiner[] }[] = [
-    { title: "Ayol imtihon oluvchilar", list: EXAMINERS.filter((e) => e.gender === "female") },
-    { title: "Erkak imtihon oluvchilar", list: EXAMINERS.filter((e) => e.gender === "male") },
+    { title: t("examiner.female"), list: EXAMINERS.filter((e) => e.gender === "female") },
+    { title: t("examiner.male"), list: EXAMINERS.filter((e) => e.gender === "male") },
   ];
 
   return (
@@ -32,16 +36,23 @@ export function ExaminerPicker({
       <div
         role="dialog"
         aria-modal
-        aria-label="Imtihon oluvchini tanlash"
+        aria-label={t("examiner.pick")}
         className="fade-up max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-line bg-bg p-5 shadow-xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 className="font-serif text-2xl">Imtihon oluvchini tanlang</h2>
-            <p className="mt-1 text-sm text-muted">Har birining aksenti, ovozi va baholash qat&apos;iyligi turlicha.</p>
+            <h2 className="font-serif text-2xl">{t("examiner.pick")}</h2>
+            <p className="mt-1 text-sm text-muted">{t("examiner.pickHint", { n: EXAMINERS.length })}</p>
+            <button
+              type="button"
+              onClick={() => onSelect(randomExaminer().id)}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-xs hover:bg-surface-2"
+            >
+              <Shuffle size={13} /> {t("examiner.random")}
+            </button>
           </div>
-          <IconButton onClick={onClose} aria-label="Yopish">
+          <IconButton onClick={onClose} aria-label={t("common.close")}>
             <X size={18} />
           </IconButton>
         </div>
@@ -69,14 +80,14 @@ export function ExaminerPicker({
                         {active && <Check size={16} className="text-accent" />}
                       </div>
                       <div className="text-xs text-muted">
-                        {ex.accent} · {ex.strictness === "strict" ? "qat'iy" : ex.strictness === "lenient" ? "yumshoq" : "standart"}
+                        {t(`ex.${ex.id}.accent` as MessageKey)} · {t(`examiner.${ex.strictness}`)}
                       </div>
-                      <p className="mt-1 text-sm">{ex.description}</p>
+                      <p className="mt-1 text-sm">{t(`ex.${ex.id}.desc` as MessageKey)}</p>
                     </div>
                     <span
                       role="button"
                       tabIndex={0}
-                      title="Ovozini eshitish"
+                      title={t("examiner.preview")}
                       onClick={(e) => {
                         e.stopPropagation();
                         onPreview(ex);
@@ -95,11 +106,11 @@ export function ExaminerPicker({
 
         <div className="flex justify-end gap-2 pt-2">
           <button onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-muted hover:bg-surface-2">
-            Yopish
+            {t("common.close")}
           </button>
           {onStart && (
             <button onClick={onStart} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90">
-              Imtihonni boshlash
+              {t("sp.start")}
             </button>
           )}
         </div>

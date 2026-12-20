@@ -2,6 +2,8 @@
 
 import { ArrowUp, LoaderCircle, Mic, Pause, Play, RotateCcw, Square, Volume2, VolumeX } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { formatTime } from "@/lib/exam-machine";
 import type { useRecorder } from "@/hooks/useRecorder";
 import { cn } from "./ui";
@@ -30,6 +32,7 @@ export function Composer({
   onToggleAutoPlay: () => void;
   limitSeconds: number | null;
 }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const recording = recorder.status === "recording" || recorder.status === "paused";
   const micBlocked = recorder.status === "denied" || recorder.status === "unsupported";
@@ -54,7 +57,7 @@ export function Composer({
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-      {recorder.error && <p className="mb-2 text-center text-xs text-warn">{recorder.error}</p>}
+      {recorder.error && <p className="mb-2 text-center text-xs text-warn">{recorder.error.startsWith("rec.") ? t(recorder.error as MessageKey) : recorder.error}</p>}
       <div
         className={cn(
           "rounded-2xl border bg-surface shadow-sm transition focus-within:border-muted",
@@ -64,7 +67,7 @@ export function Composer({
         {recording ? (
           <div className="flex items-center gap-3 px-4 py-4">
             <span className={cn("h-2.5 w-2.5 rounded-full", recorder.status === "recording" ? "bg-danger animate-pulse" : "bg-muted")} />
-            <div className="flex h-10 flex-1 items-center gap-[3px]" aria-label="Ovoz to'lqini">
+            <div className="flex h-10 flex-1 items-center gap-[3px]" aria-label={t("cmp.waveform")}>
               {recorder.levels.map((l, i) => (
                 <span
                   key={i}
@@ -96,10 +99,10 @@ export function Composer({
             type="button"
             onClick={onToggleAutoPlay}
             className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-surface-2"
-            title="Imtihon oluvchi javobini avtomatik eshittirish"
+            title={t("cmp.autoPlayTitle")}
           >
             {autoPlay ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            {autoPlay ? "Ovoz: avto" : "Ovoz: o'chiq"}
+            {autoPlay ? t("cmp.autoOn") : t("cmp.autoOff")}
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -112,26 +115,26 @@ export function Composer({
               <>
                 <button
                   onClick={recorder.cancel}
-                  title="Qayta yozish"
+                  title={t("cmp.rerecord")}
                   className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-muted hover:bg-surface-2"
                 >
-                  <RotateCcw size={15} /> <span className="hidden sm:inline">Qayta</span>
+                  <RotateCcw size={15} /> <span className="hidden sm:inline">{t("cmp.again")}</span>
                 </button>
                 {recorder.status === "recording" ? (
-                  <button onClick={recorder.pause} title="Pauza" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2">
+                  <button onClick={recorder.pause} title={t("cmp.pause")} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2">
                     <Pause size={16} />
                   </button>
                 ) : (
-                  <button onClick={recorder.resume} title="Davom etish" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2">
+                  <button onClick={recorder.resume} title={t("cmp.resume")} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2">
                     <Play size={16} />
                   </button>
                 )}
                 <button
                   onClick={onStopAndSend}
-                  title="Tugatish va yuborish"
+                  title={t("cmp.stopSend")}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-white hover:opacity-90"
                 >
-                  <Square size={13} fill="currentColor" /> Yuborish
+                  <Square size={13} fill="currentColor" /> {t("cmp.send")}
                 </button>
               </>
             ) : (
@@ -139,7 +142,7 @@ export function Composer({
                 <button
                   onClick={() => void recorder.start()}
                   disabled={disabled || micBlocked}
-                  title={micBlocked ? "Mikrofon mavjud emas — matn yozing" : "Gapirish"}
+                  title={micBlocked ? t("cmp.noMic") : t("cmp.speak")}
                   className={cn(
                     "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink hover:bg-surface-2 disabled:opacity-40",
                     !disabled && !micBlocked && "recording-pulse",
@@ -150,7 +153,7 @@ export function Composer({
                 <button
                   onClick={() => void send()}
                   disabled={disabled || !text.trim()}
-                  aria-label="Yuborish"
+                  aria-label={t("cmp.send")}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-white hover:opacity-90 disabled:opacity-40"
                 >
                   <ArrowUp size={18} />
@@ -161,7 +164,7 @@ export function Composer({
         </div>
       </div>
       <p className="mt-2 text-center text-[11px] text-muted">
-        O&apos;zbekcha gapirsangiz ham imtihon oluvchi faqat inglizcha javob beradi — aralashgan so&apos;zlar baholashda qayd etiladi.
+        {t("cmp.note")}
       </p>
     </div>
   );

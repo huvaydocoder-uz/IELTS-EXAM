@@ -3,7 +3,7 @@ import type { CueCard, Stage } from "./types";
 // IELTS Speaking qismlari va taymerlar mantiqi (sof funksiyalar — client va server uchun).
 
 export const EXAM_CONFIG = {
-  part1Questions: 5, // salomlashish + 4 ta kundalik savol
+  part1Questions: 7, // salomlashish + 3 mavzu × 2 savol
   part3Questions: 4,
   part2PrepSeconds: 60,
   part2SpeakSeconds: 120,

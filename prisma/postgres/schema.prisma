@@ -21,6 +21,8 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   sessions     ExamSession[]
+  writings     WritingAttempt[]
+  readings     ReadingAttempt[]
 }
 
 model ExamSession {
@@ -64,4 +66,37 @@ model ExamResult {
   pronunciation Float
   reportJson String @db.Text
   createdAt  DateTime    @default(now())
+}
+
+// Writing urinishi: Task 1 yoki Task 2 inshosi va AI bahosi
+model WritingAttempt {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task       Int
+  promptId   String
+  text       String
+  words      Int
+  band       Float
+  reportJson String
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Reading urinishi. AI yaratgan matnlarda savollar va javoblar passageJson ichida saqlanadi;
+// band null bo'lsa — urinish hali topshirilmagan.
+model ReadingAttempt {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passageId   String
+  passageJson String?
+  correct     Int      @default(0)
+  total       Int      @default(0)
+  band        Float?
+  answersJson String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
 }

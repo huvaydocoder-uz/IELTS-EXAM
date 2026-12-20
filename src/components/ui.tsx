@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState, type ButtonHTMLAttributes } from "react";
+import { useI18n } from "@/lib/i18n/client";
 import type { Examiner } from "@/lib/types";
 
 // Kichik umumiy UI elementlari
@@ -45,6 +46,7 @@ export function BandPill({ band, className }: { band: number; className?: string
 }
 
 export function ThemeToggle() {
+  const { t } = useI18n();
   const [dark, setDark] = useState(false);
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
@@ -56,7 +58,7 @@ export function ThemeToggle() {
     localStorage.setItem("theme", next ? "dark" : "light");
   };
   return (
-    <IconButton onClick={toggle} aria-label="Mavzuni almashtirish" title={dark ? "Yorug' mavzu" : "Qorong'i mavzu"}>
+    <IconButton onClick={toggle} aria-label={t("theme.toggle")} title={dark ? t("theme.light") : t("theme.dark")}>
       {dark ? <Sun size={18} /> : <Moon size={18} />}
     </IconButton>
   );

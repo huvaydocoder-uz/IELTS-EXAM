@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Mic, Keyboard, Volume2 } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { STAGE_LABELS } from "@/lib/exam-machine";
+import { useI18n } from "@/lib/i18n/client";
 import type { ChatMessage, Examiner } from "@/lib/types";
 import { Avatar, BandPill } from "./ui";
 
@@ -26,6 +26,7 @@ export function ChatMessages({
   showFeedback: boolean;
   loading: boolean;
 }) {
+  const { t } = useI18n();
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // scrollIntoView yangi brauzerlarda Promise qaytaradi — effektdan qaytarmaslik kerak
@@ -43,7 +44,7 @@ export function ChatMessages({
             {stageDivider && stageDivider !== "IDLE" && (
               <div className="my-4 flex items-center gap-3 text-xs uppercase tracking-wide text-muted">
                 <div className="h-px flex-1 bg-line" />
-                {STAGE_LABELS[stageDivider as keyof typeof STAGE_LABELS]}
+                {t(`stage.${stageDivider}` as "stage.IDLE")}
                 <div className="h-px flex-1 bg-line" />
               </div>
             )}
@@ -53,7 +54,7 @@ export function ChatMessages({
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2 text-xs text-muted">
                     <span className="font-medium text-ink">{examiner.name}</span>
-                    <button onClick={() => onReplay(m.text)} className="rounded p-0.5 hover:text-ink" title="Qayta eshitish">
+                    <button onClick={() => onReplay(m.text)} className="rounded p-0.5 hover:text-ink" title={t("chat.replay")}>
                       <Volume2 size={13} />
                     </button>
                   </div>
@@ -74,10 +75,10 @@ export function ChatMessages({
                 <div className="max-w-[85%] rounded-2xl bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed">{m.text}</div>
                 <div className="mt-1 flex flex-wrap items-center justify-end gap-2 text-xs text-muted">
                   {m.meta?.source === "voice" ? <Mic size={12} /> : <Keyboard size={12} />}
-                  {m.meta?.languageDetected && <span>til: {m.meta.languageDetected}</span>}
+                  {m.meta?.languageDetected && <span>{t("chat.lang", { lang: m.meta.languageDetected })}</span>}
                   {m.meta?.uzbekMixing && (
                     <span className="inline-flex items-center gap-1 text-warn">
-                      <AlertTriangle size={12} /> o&apos;zbekcha aralashdi
+                      <AlertTriangle size={12} /> {t("chat.uzMixed")}
                     </span>
                   )}
                   {showFeedback && m.feedback && <BandPill band={m.feedback.band} />}

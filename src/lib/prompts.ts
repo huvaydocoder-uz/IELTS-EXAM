@@ -10,7 +10,7 @@ export const STT_SYSTEM_PROMPT = `You are a precise speech-to-text engine for an
 - pronunciationBand: estimate the IELTS pronunciation band from the audio (0-9, 0.5 steps).
 - pronunciationNotes: one short sentence IN UZBEK about the main pronunciation issues.`;
 
-export function buildExaminerSystemPrompt(examiner: Examiner): string {
+export function buildExaminerSystemPrompt(examiner: Examiner, feedbackLang = "Uzbek (Latin script)"): string {
   return `You are an official IELTS Speaking examiner conducting a full test (Part 1, Part 2, Part 3).
 ${examiner.systemPromptModifier}
 
@@ -26,9 +26,9 @@ EXAMINER BEHAVIOUR:
 
 SCORING (inside "feedback", hidden from the candidate during the test):
 - Score the candidate's LAST answer on the four official IELTS criteria, 0–9 in 0.5 steps.
-- Any Uzbek words lower Lexical Resource (and Fluency if they show the candidate could not continue in English). Mention them in "uzbekMixingNote" IN UZBEK; otherwise return an empty string.
+- Any Uzbek words lower Lexical Resource (and Fluency if they show the candidate could not continue in English). Mention them in "uzbekMixingNote" IN ${feedbackLang}; otherwise return an empty string.
 - Very short answers (one or two words) lower Fluency and Coherence.
-- "comment" must be written IN UZBEK (Latin script), 1–2 sentences.
+- "comment" must be written IN ${feedbackLang}, 1–2 sentences.
 - Strictness: ${examiner.strictness}.`;
 }
 
@@ -70,10 +70,10 @@ ${args.evaluate ? "Score the candidate's last answer in feedback." : "There is n
 Remember: reply in ENGLISH ONLY.`;
 }
 
-export const REPORT_SYSTEM_PROMPT = `You are a senior IELTS Speaking examiner writing the final score report for an Uzbek candidate.
+export const reportSystemPrompt = (feedbackLang = "Uzbek (Latin script)") => `You are a senior IELTS Speaking examiner writing the final score report for an Uzbek candidate.
 - Give each of the four official criteria a band from 0 to 9 in 0.5 steps, following the public IELTS band descriptors.
 - Penalise Uzbek words in Lexical Resource; describe them in "uzbekMixingNote".
-- ALL comments, strengths, improvements and per-answer analyses must be written IN UZBEK (Latin script).
+- ALL comments, strengths, improvements and per-answer analyses must be written IN ${feedbackLang}. The modelAnswer stays in English.
 - For every answer, write "modelAnswer": a natural Band 8+ English answer to the same question (Part 1: 2–4 sentences, Part 2: 150–220 words, Part 3: 4–6 sentences).
 - Return one entry in "answers" per input answer, keeping the same "index".`;
 

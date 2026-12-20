@@ -99,3 +99,9 @@ export const BAND_DESCRIPTORS: { band: number; uz: string }[] = [
 export function bandLabel(band: number): string {
   return BAND_DESCRIPTORS.find((x) => band >= x.band)?.uz ?? "Boshlang'ich daraja.";
 }
+
+/** Band tavsifi uchun tarjima kaliti */
+export function bandKey(band: number): "band.9" | "band.8" | "band.7" | "band.6" | "band.5" | "band.4" | "band.low" {
+  const b = BAND_DESCRIPTORS.find((x) => band >= x.band)?.band;
+  return b ? (`band.${b}` as "band.9") : "band.low";
+}

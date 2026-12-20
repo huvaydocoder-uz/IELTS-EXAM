@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
 import { getExaminer } from "@/lib/examiners";
 import { CRITERIA } from "@/lib/scoring";
+import { useI18n } from "@/lib/i18n/client";
 import { BandPill } from "../ui";
 
 type Stats = {
-  totals: { users: number; sessions: number; completed: number };
+  totals: { users: number; sessions: number; completed: number; writing?: number; reading?: number };
   averages: Record<"overall" | "fluency" | "lexical" | "grammar" | "pronunciation", number | null>;
   recent: {
     id: string;
@@ -24,6 +25,7 @@ type Stats = {
 };
 
 export function ManagerStats() {
+  const { t, locale } = useI18n();
   const [data, setData] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +33,7 @@ export function ManagerStats() {
     authFetch("/api/manager/stats")
       .then(async (r) => {
         const d = (await r.json()) as Stats & { error?: string };
-        if (!r.ok) throw new Error(d.error ?? "Yuklab bo'lmadi");
+        if (!r.ok) throw new Error(d.error ?? t("mgr.failed"));
         setData(d);
       })
       .catch((e: Error) => setError(e.message));
@@ -42,17 +44,19 @@ export function ManagerStats() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <Tile label="Foydalanuvchilar" value={data.totals.users} />
-        <Tile label="Boshlangan imtihonlar" value={data.totals.sessions} />
-        <Tile label="Yakunlangan" value={data.totals.completed} />
-        <Tile label="O'rtacha band" value={data.averages.overall?.toFixed(1) ?? "—"} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Tile label={t("mgr.users")} value={data.totals.users} />
+        <Tile label={t("mgr.started")} value={data.totals.sessions} />
+        <Tile label={t("mgr.completed")} value={data.totals.completed} />
+        <Tile label={t("mgr.avg")} value={data.averages.overall?.toFixed(1) ?? "—"} />
+        <Tile label={t("mgr.writing")} value={data.totals.writing ?? 0} />
+        <Tile label={t("mgr.reading")} value={data.totals.reading ?? 0} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
         {CRITERIA.map((c) => (
           <div key={c.key} className="rounded-xl border border-line bg-surface p-3">
-            <div className="text-xs text-muted">{c.uz}</div>
+            <div className="text-xs text-muted">{t(`crit.${c.key}`)}</div>
             <div className="mt-1 font-serif text-2xl tabular-nums">{data.averages[c.key]?.toFixed(1) ?? "—"}</div>
           </div>
         ))}
@@ -62,20 +66,20 @@ export function ManagerStats() {
         <table className="w-full text-sm">
           <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-4 py-2.5 font-medium">Sana</th>
-              <th className="px-4 py-2.5 font-medium">Foydalanuvchi</th>
-              <th className="px-4 py-2.5 font-medium">Imtihon oluvchi</th>
+              <th className="px-4 py-2.5 font-medium">{t("mgr.date")}</th>
+              <th className="px-4 py-2.5 font-medium">{t("admin.user")}</th>
+              <th className="px-4 py-2.5 font-medium">{t("examiner.label")}</th>
               <th className="px-4 py-2.5 text-right font-medium">FC</th>
               <th className="px-4 py-2.5 text-right font-medium">LR</th>
               <th className="px-4 py-2.5 text-right font-medium">GRA</th>
               <th className="px-4 py-2.5 text-right font-medium">P</th>
-              <th className="px-4 py-2.5 text-right font-medium">Umumiy</th>
+              <th className="px-4 py-2.5 text-right font-medium">{t("mgr.overall")}</th>
             </tr>
           </thead>
           <tbody>
             {data.recent.map((r) => (
               <tr key={r.id} className="border-b border-line last:border-0">
-                <td className="px-4 py-2.5 text-xs text-muted">{new Date(r.createdAt).toLocaleString("uz-UZ")}</td>
+                <td className="px-4 py-2.5 text-xs text-muted">{new Date(r.createdAt).toLocaleString(locale)}</td>
                 <td className="px-4 py-2.5">{r.user ? r.user.name || r.user.email : "—"}</td>
                 <td className="px-4 py-2.5 text-muted">{getExaminer(r.examinerId).name}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">{r.fluency.toFixed(1)}</td>
@@ -90,7 +94,7 @@ export function ManagerStats() {
             {data.recent.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-4 py-6 text-center text-muted">
-                  Hali yakunlangan imtihonlar yo&apos;q
+                  {t("mgr.empty")}
                 </td>
               </tr>
             )}

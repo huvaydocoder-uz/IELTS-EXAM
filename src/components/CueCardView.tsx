@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
 import { formatTime } from "@/lib/exam-machine";
 import type { CueCard, Stage } from "@/lib/types";
 import { cn } from "./ui";
@@ -19,6 +20,7 @@ export function CueCardView({
   total: number;
   onSkipPrep: () => void;
 }) {
+  const { t } = useI18n();
   const [notes, setNotes] = useState("");
   const prep = stage === "PART_2_PREP";
   const pct = Math.max(0, Math.min(100, (timeLeft / total) * 100));
@@ -27,9 +29,9 @@ export function CueCardView({
     <div className="fade-up mx-auto w-full max-w-3xl px-4">
       <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
         <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-muted">
-          <span className="font-medium uppercase tracking-wide">Cue Card · 2-qism</span>
+          <span className="font-medium uppercase tracking-wide">{t("cue.title")}</span>
           <span className={cn("tabular-nums font-semibold", timeLeft < 15 ? "text-danger" : "text-ink")}>
-            {prep ? "Tayyorlanish" : "Gapirish"}: {formatTime(timeLeft)}
+            {prep ? t("cue.prep") : t("cue.speak")}: {formatTime(timeLeft)}
           </span>
         </div>
         <div className="h-1 bg-surface-2">
@@ -47,22 +49,20 @@ export function CueCardView({
             <p className="mt-1 text-[15px]">{card.closing}</p>
           </div>
           <div className="flex flex-col">
-            <label className="mb-1 text-xs text-muted" lang="uz">
-              Qoralama eslatmalar
-            </label>
+            <label className="mb-1 text-xs text-muted">{t("cue.notes")}</label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Kalit so'zlar..."
+              placeholder={t("cue.notesPh")}
               className="min-h-24 flex-1 resize-none rounded-lg border border-line bg-bg p-2 text-sm outline-none focus:border-accent"
             />
           </div>
         </div>
         {prep && (
-          <div className="flex items-center justify-between border-t border-line px-4 py-2" lang="uz">
-            <span className="text-xs text-muted">1 daqiqa tayyorlaning, keyin 2 daqiqagacha gapiring.</span>
+          <div className="flex items-center justify-between border-t border-line px-4 py-2">
+            <span className="text-xs text-muted">{t("cue.prepHint")}</span>
             <button onClick={onSkipPrep} className="rounded-lg bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90">
-              Tayyorman — boshlash
+              {t("cue.ready")}
             </button>
           </div>
         )}

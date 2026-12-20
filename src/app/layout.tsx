@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { I18nProvider } from "@/lib/i18n/client";
+import { getLang, getT } from "@/lib/i18n/server";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "IELTS Speaking Examiner — darajani tekshirish",
-  description: "Sun'iy intellekt imtihon oluvchisi bilan to'liq IELTS Speaking sinovi va Band bahosi.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("app.title"), description: t("app.description") };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -18,13 +20,16 @@ export const viewport: Viewport = {
 // Mavzuni sahifa chizilishidan oldin qo'llash (miltillashsiz)
 const themeScript = `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="uz" suppressHydrationWarning>
+    <html lang={lang} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <I18nProvider lang={lang}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

@@ -1,50 +1,51 @@
 import { getExaminer } from "./examiners";
-import { STAGE_LABELS } from "./exam-machine";
-import { CRITERIA, bandLabel } from "./scoring";
+import type { MessageKey } from "./i18n/messages";
+import type { TFunction } from "./i18n/translate";
+import { CRITERIA, bandKey } from "./scoring";
 import type { FinalReport } from "./types";
 
 // Hisobotni JSON / Markdown ko'rinishida yuklab olish va chop etish.
 
-export function reportToMarkdown(r: FinalReport): string {
+export function reportToMarkdown(r: FinalReport, t: TFunction, locale: string): string {
   const ex = getExaminer(r.examinerId);
   const lines: string[] = [
-    `# IELTS Speaking hisoboti`,
+    `# ${t("rep.md.title")}`,
     ``,
-    `- **Sana:** ${new Date(r.createdAt).toLocaleString("uz-UZ")}`,
-    `- **Imtihon oluvchi:** ${ex.name} (${ex.accent})`,
-    `- **Umumiy Band:** **${r.overall.toFixed(1)}** — ${bandLabel(r.overall)}`,
+    `- **${t("rep.md.date")}:** ${new Date(r.createdAt).toLocaleString(locale)}`,
+    `- **${t("examiner.label")}:** ${ex.name} (${t(`ex.${ex.id}.accent` as MessageKey)})`,
+    `- **${t("rep.md.overall")}:** **${r.overall.toFixed(1)}** — ${t(bandKey(r.overall))}`,
     ``,
-    `## Mezonlar`,
+    `## ${t("rep.md.criteria")}`,
     ``,
-    `| Mezon | Band | Izoh |`,
+    `| ${t("rep.md.criterion")} | Band | ${t("rep.md.comment")} |`,
     `|---|---|---|`,
-    ...CRITERIA.map((c) => `| ${c.uz} (${c.en}) | ${r.criteria[c.key].toFixed(1)} | ${r.criteriaComments[c.key].replace(/\|/g, "/")} |`),
+    ...CRITERIA.map((c) => `| ${t(`crit.${c.key}`)} (${c.en}) | ${r.criteria[c.key].toFixed(1)} | ${r.criteriaComments[c.key].replace(/\|/g, "/")} |`),
     ``,
-    `## O'zbekcha aralashuv`,
+    `## ${t("ins.lang.uz")}`,
     ``,
-    `${r.uzbekMixing.count} ta javobda o'zbekcha so'z ishlatilgan. ${r.uzbekMixing.note}`,
-    r.uzbekMixing.fragments.length ? `\nSo'zlar: ${r.uzbekMixing.fragments.map((f) => `\`${f}\``).join(", ")}` : "",
+    `${t("rep.md.uzWords", { n: r.uzbekMixing.count })} ${r.uzbekMixing.note}`,
+    r.uzbekMixing.fragments.length ? `\n${t("rep.md.words")}: ${r.uzbekMixing.fragments.map((f) => `\`${f}\``).join(", ")}` : "",
     ``,
-    `## Kuchli tomonlar`,
-    ...r.strengths.map((s) => `- ${s}`),
+    `## ${t("rep.strengths")}`,
+    ...r.strengths.map((x) => `- ${x}`),
     ``,
-    `## Yaxshilash kerak`,
-    ...r.improvements.map((s) => `- ${s}`),
+    `## ${t("rep.improve")}`,
+    ...r.improvements.map((x) => `- ${x}`),
     ``,
-    `## Javoblar tahlili`,
+    `## ${t("rep.answers")}`,
   ];
   r.answers.forEach((a, i) => {
     lines.push(
       ``,
-      `### ${i + 1}. ${STAGE_LABELS[a.stage]} — Band ${a.band.toFixed(1)}`,
+      `### ${i + 1}. ${t(`stage.${a.stage}`)} — Band ${a.band.toFixed(1)}`,
       ``,
-      `**Savol:** ${a.question}`,
+      `**${t("rep.md.question")}:** ${a.question}`,
       ``,
-      `**Sizning javobingiz:** ${a.answer}`,
+      `**${t("rep.yourAnswer")}:** ${a.answer}`,
       ``,
-      `**Tahlil:** ${a.analysis}`,
+      `**${t("rep.analysis")}:** ${a.analysis}`,
     );
-    if (a.modelAnswer) lines.push(``, `**Band 8+ namunaviy javob:**`, ``, `> ${a.modelAnswer.replace(/\n/g, "\n> ")}`);
+    if (a.modelAnswer) lines.push(``, `**${t("rep.model")}:**`, ``, `> ${a.modelAnswer.replace(/\n/g, "\n> ")}`);
   });
   return lines.join("\n");
 }

@@ -11,9 +11,11 @@ export async function GET(req: Request) {
   try {
     await requireUser(req, ["MANAGER"]);
     const db = getDb()!;
-    const [users, sessions, results] = await Promise.all([
+    const [users, sessions, writing, reading, results] = await Promise.all([
       db.user.count(),
       db.examSession.count(),
+      db.writingAttempt.count(),
+      db.readingAttempt.count({ where: { band: { not: null } } }),
       db.examResult.findMany({
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -23,7 +25,7 @@ export async function GET(req: Request) {
     const avg = (k: "overall" | "fluency" | "lexical" | "grammar" | "pronunciation") =>
       results.length ? Math.round((results.reduce((s, r) => s + r[k], 0) / results.length) * 10) / 10 : null;
     return NextResponse.json({
-      totals: { users, sessions, completed: results.length },
+      totals: { users, sessions, completed: results.length, writing, reading },
       averages: {
         overall: avg("overall"),
         fluency: avg("fluency"),
