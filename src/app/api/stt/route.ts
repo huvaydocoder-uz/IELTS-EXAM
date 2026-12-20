@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkRate, handleError, jsonError } from "@/lib/api";
+import { requireUser } from "@/lib/auth/service";
 import { generateJson, MODELS, TranscriptionSchema } from "@/lib/gemini";
 import { STT_SYSTEM_PROMPT } from "@/lib/prompts";
 
@@ -12,10 +13,11 @@ const ALLOWED = /^(audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|flac|m4a)|video\/
 // POST /api/stt — multipart/form-data, maydon: "audio"
 // Javob: { rawTranscript, languageDetected, uzbekMixing, uzbekFragments, pronunciationBand, latencyMs, ... }
 export async function POST(req: Request) {
-  const limited = checkRate(req, "stt");
-  if (limited) return limited;
-
   try {
+    const user = await requireUser(req);
+    const limited = checkRate(req, "stt", undefined, user.id);
+    if (limited) return limited;
+
     const len = Number(req.headers.get("content-length") ?? 0);
     if (len > MAX_BYTES + 64 * 1024) return jsonError("Audio fayl juda katta", 413);
 

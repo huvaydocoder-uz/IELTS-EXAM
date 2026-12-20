@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { checkRate } from "@/lib/api";
+import { checkRate, handleError } from "@/lib/api";
+import { requireUser } from "@/lib/auth/service";
 import { getExaminer } from "@/lib/examiners";
 import { hasGeminiKey, MODELS, pcmToWav, synthesizeSpeech } from "@/lib/gemini";
 
@@ -15,7 +16,13 @@ const Body = z.object({
 // POST /api/tts — WAV audio qaytaradi.
 // Sozlanmagan yoki xato bo'lsa { fallback: true } — client brauzer speechSynthesis'ga o'tadi.
 export async function POST(req: Request) {
-  const limited = checkRate(req, "tts", 60);
+  let userId: string;
+  try {
+    userId = (await requireUser(req)).id;
+  } catch (err) {
+    return handleError(err);
+  }
+  const limited = checkRate(req, "tts", 60, userId);
   if (limited) return limited;
 
   const parsed = Body.safeParse(await req.json().catch(() => null));

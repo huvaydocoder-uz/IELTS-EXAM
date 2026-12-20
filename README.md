@@ -63,6 +63,10 @@ Ishlab chiqarish uchun: `npm run build` va `npm start`.
 | `GEMINI_TTS_MODEL` | TTS modeli. Bo‘sh qoldirilsa, brauzer `speechSynthesis` ishlatiladi |
 | `DATABASE_URL` | `file:./dev.db` (SQLite) yoki PostgreSQL URL |
 | `RATE_LIMIT_PER_MINUTE`, `MAX_AUDIO_MB` | Cheklovlar |
+| `JWT_SECRET` | **Majburiy (production).** Kamida 32 belgili tasodifiy matn |
+| `ADMIN_EMAILS` | Avtomatik ADMIN bo'ladigan emaillar (vergul bilan) |
+| `FREE_EXAMS_PER_DAY` | Oddiy foydalanuvchi uchun kunlik limit (0 = cheksiz) |
+| `COOKIE_SECURE` | `true`/`false`. Bo'sh qoldirilsa HTTPS bo'yicha aniqlanadi |
 
 > Model nomlari tez-tez yangilanadi. Joriy ro‘yxatni https://ai.google.dev/gemini-api/docs/models sahifasidan tekshirib, `.env` ga yozing.
 
@@ -76,6 +80,37 @@ npm run db:pg:push
 
 Baza ulanmagan bo‘lsa ham ilova ishlayveradi: sessiyalar tarixi brauzerning `localStorage` xotirasida saqlanadi, serverga yozish esa o‘tkazib yuboriladi.
 
+## Autentifikatsiya va avtorizatsiya
+
+[custom-auth](https://github.com/GamalSamadov/custom-auth) namunasi asosida qilingan, lekin alohida backend o'rniga Next.js API marshrutlari ichiga qurilgan.
+
+- **Ro'yxatdan o'tish va kirish:** `/register`, `/login`. Parol **argon2** bilan xeshlanadi va kamida 8 belgi, harf va raqamdan iborat bo'lishi kerak.
+- **Tokenlar (JWT, `jose`):** access token 15 daqiqa, refresh token 7 kun amal qiladi. Ikkalasi ham **httpOnly** cookie'da saqlanadi, shuning uchun JavaScript ularni o'qiy olmaydi. Access token tugasa, brauzer kodi (`authFetch`) va `proxy.ts` uni jimgina yangilaydi.
+- **Chiqish:** `tokenVersion` oshiriladi, natijada barcha qurilmalardagi refresh tokenlar bekor bo'ladi.
+- **Rollar:** `USER`, `PREMIUM`, `MANAGER`, `ADMIN`. Rollar har bir so'rovda bazadan o'qiladi, shuning uchun o'zgarish darhol kuchga kiradi.
+
+| Rol | Ruxsatlar |
+|---|---|
+| USER | Imtihon topshirish, kuniga `FREE_EXAMS_PER_DAY` ta (standart: 3), faqat o'z sessiyalari |
+| PREMIUM | Cheksiz imtihon |
+| MANAGER | Cheksiz imtihon, `/manager`: barcha natijalar statistikasi |
+| ADMIN | Hammasi, `/admin`: foydalanuvchilar, rollarni berish/olish, o'chirish |
+
+- **Birinchi ro'yxatdan o'tgan foydalanuvchi avtomatik ADMIN bo'ladi.** `ADMIN_EMAILS` ro'yxatidagi emaillar ham ADMIN bo'ladi.
+- **Himoya qatlamlari:** `src/proxy.ts` sahifalarga kirishni tekshiradi, `protectPage()` server sahifalarida rollarni tekshiradi, `requireUser()` esa har bir API marshrutida ishlaydi. Imtihon sessiyasi faqat egasiga ochiq.
+
+| Endpoint | Tavsif |
+|---|---|
+| `POST /api/auth/register` | `{ email, password, name? }` |
+| `POST /api/auth/login` | `{ email, password }` |
+| `POST /api/auth/refresh` | refresh cookie orqali yangi tokenlar |
+| `POST /api/auth/logout` | chiqish |
+| `GET /api/auth/me` | profil va bugungi limit |
+| `GET /api/admin/users`, `PATCH`/`DELETE /api/admin/users/:id` | ADMIN |
+| `GET /api/manager/stats` | MANAGER / ADMIN |
+
+Server bo'lmagan mijozlar `Authorization: Bearer <accessToken>` sarlavhasidan ham foydalanishi mumkin.
+
 ## 3. Xavfsizlik va barqarorlik
 
 - API kalit faqat serverda turadi (`NEXT_PUBLIC_` ishlatilmagan).
@@ -88,6 +123,8 @@ Baza ulanmagan bo‘lsa ham ilova ishlayveradi: sessiyalar tarixi brauzerning `l
 ## 4. Tekshiruv ro‘yxati
 
 - [ ] `npm run typecheck` va `npm run build` xatosiz o‘tadi
+- [ ] Kirmagan holda `/` → `/login` ga yo‘naltiradi; birinchi ro‘yxatdan o‘tgan foydalanuvchi ADMIN bo‘ladi
+- [ ] Oddiy foydalanuvchi `/admin` ni ocholmaydi (404), 3 ta imtihondan keyin limit xabari chiqadi
 - [ ] Kalitsiz: "oflayn demo" yorlig‘i chiqadi va imtihonni yozma javoblar bilan oxirigacha o‘tkazsa bo‘ladi
 - [ ] Kalit bilan: mikrofon → transkripsiya → inglizcha savol → ovoz va subtitr ishlaydi
 - [ ] O‘zbekcha gapirilganda ham javob inglizcha keladi, o‘ng panelda o‘zbekcha aralashuv ogohlantirishi chiqadi

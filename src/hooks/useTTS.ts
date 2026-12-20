@@ -1,5 +1,6 @@
 "use client";
 
+import { authFetch } from "@/lib/auth/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Examiner } from "@/lib/types";
 
@@ -88,7 +89,7 @@ export function useTTS() {
           const key = `${examiner.id}::${value}`;
           let url = cache.current.get(key);
           if (!url) {
-            const res = await fetch("/api/tts", {
+            const res = await authFetch("/api/tts", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ text: value, examinerId: examiner.id }),

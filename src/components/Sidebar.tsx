@@ -4,8 +4,11 @@ import { Award, History, PanelLeftClose, Plus, Trash2, UserRound } from "lucide-
 import { useState } from "react";
 import { getExaminer } from "@/lib/examiners";
 import { CRITERIA, BAND_DESCRIPTORS } from "@/lib/scoring";
+import type { PublicUser } from "@/lib/auth/roles";
 import type { SessionSummary } from "@/lib/types";
-import { Avatar, BandPill, IconButton, ThemeToggle, cn } from "./ui";
+import type { Quota } from "./ExamApp";
+import { UserMenu } from "./UserMenu";
+import { Avatar, BandPill, IconButton, cn } from "./ui";
 
 // Chap panel: yangi imtihon, imtihon oluvchi, sessiyalar tarixi, band mezonlari
 export function Sidebar({
@@ -18,7 +21,11 @@ export function Sidebar({
   onPickExaminer,
   onOpenSession,
   onDeleteSession,
+  user,
+  quota,
 }: {
+  user: PublicUser;
+  quota: Quota | null;
   open: boolean;
   onClose: () => void;
   examinerId: string;
@@ -127,10 +134,7 @@ export function Sidebar({
           ))}
         </nav>
 
-        <div className="flex items-center justify-between border-t border-line px-3 py-2">
-          <span className="text-xs text-muted">Gemini · STT → Examiner → TTS</span>
-          <ThemeToggle />
-        </div>
+        <UserMenu user={user} quota={quota} />
       </aside>
     </>
   );

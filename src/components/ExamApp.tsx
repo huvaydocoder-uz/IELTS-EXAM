@@ -7,6 +7,8 @@ import { useCountdown } from "@/hooks/useCountdown";
 import { useExam } from "@/hooks/useExam";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useTTS } from "@/hooks/useTTS";
+import { authFetch } from "@/lib/auth/client";
+import type { PublicUser } from "@/lib/auth/roles";
 import { DEFAULT_EXAMINER_ID, getExaminer } from "@/lib/examiners";
 import { EXAM_CONFIG, STAGE_LABELS, acceptsAnswers, examProgress, formatTime } from "@/lib/exam-machine";
 import { detectUzbek } from "@/lib/offline";
@@ -23,7 +25,16 @@ import { Avatar, IconButton, cn } from "./ui";
 type ServerStatus = { gemini: boolean; database: boolean; ttsModel: string | null };
 
 // Asosiy ilova: chap panel + markaziy suhbat + o'ng ko'rsatkichlar paneli
-export function ExamApp() {
+export type Quota = { limit: number | null; used: number; left: number | null };
+
+export function ExamApp({ user }: { user: PublicUser }) {
+  const [quota, setQuota] = useState<Quota | null>(null);
+  const refreshQuota = useCallback(() => {
+    authFetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { quota?: Quota } | null) => d?.quota && setQuota(d.quota))
+      .catch(() => undefined);
+  }, []);
   const [examinerId, setExaminerId] = useState(DEFAULT_EXAMINER_ID);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useState(true);
@@ -33,7 +44,7 @@ export function ExamApp() {
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<ServerStatus | null>(null);
 
-  const exam = useExam(examinerId);
+  const exam = useExam(examinerId, user.id);
   const tts = useTTS();
   const examiner = getExaminer(exam.sessionExaminer || examinerId);
   const maxSeconds = exam.stage === "PART_2_SPEAK" ? EXAM_CONFIG.part2SpeakSeconds : 180;
@@ -71,7 +82,8 @@ export function ExamApp() {
     if (localStorage.getItem("autoPlay") === "0") setAutoPlay(false);
     if (window.innerWidth < 768) setLeftOpen(false);
     if (window.innerWidth >= 1280) setRightOpen(true);
-    fetch("/api/sessions")
+    refreshQuota();
+    authFetch("/api/sessions")
       .then((r) => r.json())
       .then((d: { status?: ServerStatus }) => d.status && setStatus(d.status))
       .catch(() => undefined);
@@ -204,6 +216,7 @@ export function ExamApp() {
     tts.stop();
     lastSpokenId.current = null;
     await exam.start();
+    refreshQuota();
   };
 
   const newExam = () => {
@@ -258,6 +271,8 @@ export function ExamApp() {
           if (window.innerWidth < 768) setLeftOpen(false);
         }}
         onDeleteSession={exam.deleteSession}
+        user={user}
+        quota={quota}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">

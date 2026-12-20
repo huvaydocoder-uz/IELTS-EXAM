@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkRate, handleError, jsonError } from "@/lib/api";
+import { assertSessionAccess, requireUser } from "@/lib/auth/service";
 import { safeDb } from "@/lib/db";
 import { getExaminer } from "@/lib/examiners";
 import { generateJson, hasGeminiKey, ReportSchema } from "@/lib/gemini";
@@ -40,11 +41,12 @@ const Body = z.object({
 
 // POST /api/exam/report — yakuniy hisobot: 4 mezon, umumiy band, har bir javob tahlili, Band 8+ namunalar
 export async function POST(req: Request) {
-  const limited = checkRate(req, "report", 10);
-  if (limited) return limited;
-
   try {
+    const user = await requireUser(req);
+    const limited = checkRate(req, "report", 10, user.id);
+    if (limited) return limited;
     const body = Body.parse(await req.json());
+    if (body.sessionId) await assertSessionAccess(body.sessionId, user);
     const examiner = getExaminer(body.examinerId);
     const turns = body.turns.map((t, index) => {
       const local = detectUzbek(t.answer);
@@ -151,9 +153,16 @@ export async function POST(req: Request) {
 
 // GET /api/exam/report?sessionId=... — saqlangan hisobotni olish
 export async function GET(req: Request) {
-  const id = new URL(req.url).searchParams.get("sessionId");
-  if (!id) return jsonError("sessionId kerak", 400);
-  const row = await safeDb((db) => db.examResult.findUnique({ where: { sessionId: id } }));
-  if (!row) return jsonError("Hisobot topilmadi", 404);
-  return new NextResponse(row.reportJson, { headers: { "Content-Type": "application/json" } });
+  try {
+    const user = await requireUser(req);
+    const id = new URL(req.url).searchParams.get("sessionId");
+    if (!id) return jsonError("sessionId kerak", 400);
+    // Egasi yoki MANAGER/ADMIN ko'ra oladi
+    await assertSessionAccess(id, user, true);
+    const row = await safeDb((db) => db.examResult.findUnique({ where: { sessionId: id } }));
+    if (!row) return jsonError("Hisobot topilmadi", 404);
+    return new NextResponse(row.reportJson, { headers: { "Content-Type": "application/json" } });
+  } catch (err) {
+    return handleError(err);
+  }
 }

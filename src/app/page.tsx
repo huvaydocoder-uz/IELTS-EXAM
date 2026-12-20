@@ -1,10 +1,15 @@
 import { ExamApp } from "@/components/ExamApp";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { protectPage } from "@/lib/auth/service";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+// Bosh sahifa — faqat tizimga kirgan foydalanuvchilar uchun
+export default async function Home() {
+  const user = await protectPage([], "/");
   return (
     <ErrorBoundary>
-      <ExamApp />
+      <ExamApp user={user} />
     </ErrorBoundary>
   );
 }

@@ -9,8 +9,25 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Foydalanuvchi. rights — vergul bilan ajratilgan rollar: USER, PREMIUM, MANAGER, ADMIN
+// (SQLite massivlarni qo'llamagani uchun ikkala sxemada ham matn sifatida saqlanadi)
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String?
+  password     String
+  rights       String        @default("USER")
+  // Har chiqish/rol o'zgarishida oshiriladi — eski refresh tokenlar bekor bo'ladi
+  tokenVersion Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sessions     ExamSession[]
+}
+
 model ExamSession {
   id          String       @id @default(cuid())
+  userId      String?
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
   examinerId  String
   stage       String       @default("IDLE")
   cueCard     String?
@@ -18,6 +35,8 @@ model ExamSession {
   updatedAt   DateTime     @updatedAt
   turns       ExamTurn[]
   result      ExamResult?
+
+  @@index([userId])
 }
 
 model ExamTurn {

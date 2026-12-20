@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { checkRate, handleError } from "@/lib/api";
+import { checkRate, handleError, jsonError } from "@/lib/api";
+import { examsLeftToday } from "@/lib/auth/quota";
+import { assertSessionAccess, requireUser } from "@/lib/auth/service";
 import { safeDb } from "@/lib/db";
 import { getExaminer } from "@/lib/examiners";
 import { pickCueCard, planTurn } from "@/lib/exam-machine";
@@ -44,11 +46,25 @@ const FALLBACK_LINE = "Thank you. Let's continue. Could you tell me a little mor
 
 // POST /api/exam/turn — imtihon oluvchining keyingi replikasi (faqat inglizcha) + javob bahosi
 export async function POST(req: Request) {
-  const limited = checkRate(req, "turn");
-  if (limited) return limited;
-
   try {
+    const user = await requireUser(req);
+    const limited = checkRate(req, "turn", undefined, user.id);
+    if (limited) return limited;
     const body = Body.parse(await req.json());
+
+    // Avtorizatsiya: mavjud sessiya faqat egasiga; yangi imtihon — kunlik limit bo'yicha
+    if (body.sessionId) {
+      await assertSessionAccess(body.sessionId, user);
+    } else {
+      const quota = await examsLeftToday(user);
+      if (quota.left === 0) {
+        return jsonError(
+          `Bugungi bepul imtihonlar limiti (${quota.limit} ta) tugadi. Premium rejimda cheksiz topshirish mumkin.`,
+          402,
+          { code: "QUOTA_EXCEEDED", quota },
+        );
+      }
+    }
     const examiner = getExaminer(body.examinerId);
     const plan = planTurn(body.stage, body.askedInStage);
     const cueCard: CueCard | null = plan.needsCueCard ? pickCueCard() : (body.cueCard ?? null);
@@ -125,7 +141,7 @@ export async function POST(req: Request) {
     // ── Bazaga saqlash (ixtiyoriy) ──
     let sessionId = body.sessionId ?? null;
     if (!sessionId) {
-      const created = await safeDb((db) => db.examSession.create({ data: { examinerId: examiner.id } }));
+      const created = await safeDb((db) => db.examSession.create({ data: { examinerId: examiner.id, userId: user.id } }));
       sessionId = created?.id ?? null;
     }
     if (sessionId) {

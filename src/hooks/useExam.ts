@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { authFetch } from "@/lib/auth/client";
 import { acceptsAnswers } from "@/lib/exam-machine";
 import type { ChatMessage, CueCard, FinalReport, SessionSummary, Stage, SttMeta, TurnFeedback } from "@/lib/types";
 
 // Imtihon orkestratori: holat mashinasi (client tomoni), API chaqiruvlari va sessiyalar tarixi.
 
-const STORAGE_KEY = "ielts.sessions.v1";
+// Har bir foydalanuvchining tarixi alohida saqlanadi (bitta brauzerda bir nechta akkaunt bo'lishi mumkin)
+let STORAGE_KEY = "ielts.sessions.v1";
 
 export interface SttResult {
   rawTranscript: string;
@@ -48,7 +50,7 @@ function loadSessions(): SessionSummary[] {
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
+  const res = await authFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -69,7 +71,8 @@ interface TurnResponse {
   uzbekFragments: string[];
 }
 
-export function useExam(examinerId: string) {
+export function useExam(examinerId: string, userId?: string) {
+  if (userId) STORAGE_KEY = `ielts.sessions.v1.${userId}`;
   const [localId, setLocalId] = useState(uid);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>("IDLE");
@@ -193,7 +196,7 @@ export function useExam(examinerId: string) {
     const form = new FormData();
     const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
     form.append("audio", blob, `answer.${ext}`);
-    const res = await fetch("/api/stt", { method: "POST", body: form });
+    const res = await authFetch("/api/stt", { method: "POST", body: form });
     const data = (await res.json().catch(() => ({}))) as SttResult & { error?: string };
     if (!res.ok) throw new Error(data.error ?? "STT xatosi");
     setMetrics((m) => ({
